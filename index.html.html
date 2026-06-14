@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ACTS — DG & MSDS Control Center | Powered by Claude AI</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#060D18;color:#C8D8E8;font-family:'Rajdhani','Segoe UI',sans-serif;height:100vh;overflow:hidden}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:#0A1220}
+::-webkit-scrollbar-thumb{background:#1E3A5A;border-radius:4px}
+@keyframes ping{75%,100%{transform:scale(2.2);opacity:0}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes glow{0%,100%{box-shadow:0 0 6px #34D39940}50%{box-shadow:0 0 16px #34D39980}}
+.nav-item{display:flex;align-items:center;gap:10px;padding:11px 20px;cursor:pointer;border-right:3px solid transparent;transition:all .15s}
+.nav-item:hover{background:#0A1220}
+.nav-item.active{background:#0D1E30;border-right-color:#38BDF8}
+.btn{border:none;cursor:pointer;border-radius:10px;padding:8px 18px;font-size:13px;font-weight:700;font-family:inherit;transition:all .15s}
+.btn:hover{filter:brightness(1.2);transform:translateY(-1px)}
+.tab{background:none;border:none;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;padding:9px 20px;border-radius:8px;transition:all .2s;color:#4A6B8A}
+.tab.active{background:#0D1E30;color:#38BDF8;border-bottom:2px solid #38BDF8}
+.filter-btn{background:none;border:1px solid #1E3A5A;cursor:pointer;font-family:inherit;font-size:11px;font-weight:700;padding:5px 14px;border-radius:6px;transition:all .15s;color:#4A6B8A}
+.filter-btn.active{border-color:#38BDF8;color:#38BDF8;background:#001A2D}
+.row-hover:hover{background:#0D1E30!important;cursor:pointer}
+.kpi:hover{transform:translateY(-4px);box-shadow:0 8px 30px rgba(56,189,248,.1);transition:all .2s}
+.qbtn{width:100%;background:#0A1220;border:1px solid #1E3A5A;color:#6B8299;border-radius:10px;padding:9px 12px;font-size:11px;font-family:inherit;cursor:pointer;text-align:right;margin-bottom:6px;transition:all .15s;direction:rtl;line-height:1.4}
+.qbtn:hover{border-color:#A78BFA;color:#A78BFA;background:#0A001A}
+input,textarea{outline:none;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useRef,useEffect}=React;
+
+// ── Data ──────────────────────────────────────────────────────────────────────
+const MSDS=[
+  {id:1,container:"MSKU1234567",un:"UN1203",name:"Gasoline",cls:"3",pg:"II",risk:"HIGH",score:87,status:"Pending",marine:true,flash:"-43°C",ems:"F-E, S-E"},
+  {id:2,container:"TCLU5678901",un:"UN3082",name:"Env. Hazardous Substance",cls:"9",pg:"III",risk:"MEDIUM",score:52,status:"Approved",marine:true,flash:"N/A",ems:"F-A, S-F"},
+  {id:3,container:"OOLU9988776",un:"UN1993",name:"Flammable Liquid N.O.S.",cls:"3",pg:"III",risk:"LOW",score:22,status:"Approved",marine:false,flash:"-23°C",ems:"F-E, S-E"},
+  {id:4,container:"HLCU3344556",un:"UN1072",name:"Oxygen Compressed",cls:"2.2",pg:"-",risk:"MEDIUM",score:48,status:"Under Review",marine:false,flash:"N/A",ems:"F-C, S-W"},
+  {id:5,container:"CMAU7788990",un:"UN2014",name:"Hydrogen Peroxide",cls:"5.1",pg:"II",risk:"HIGH",score:91,status:"Rejected",marine:false,flash:"N/A",ems:"F-H, S-Q"},
+  {id:6,container:"MSCU1122334",un:"UN3077",name:"Env. Hazardous Solid",cls:"9",pg:"III",risk:"LOW",score:18,status:"Approved",marine:true,flash:"N/A",ems:"F-A, S-F"},
+  {id:7,container:"EVRU5566778",un:"UN3101",name:"Organic Peroxide Type B",cls:"5.2",pg:"-",risk:"HIGH",score:95,status:"Pending",marine:false,flash:"N/A",ems:"F-J, S-R"},
+];
+const ALERTS=[
+  {type:"HIGH",icon:"🔴",title:"High Risk DG Detected",sub:"MSKU1234567 · UN1203",time:"2m ago"},
+  {type:"MEDIUM",icon:"🟠",title:"Missing MSDS File",sub:"TCLU7788990",time:"15m ago"},
+  {type:"LOW",icon:"🟡",title:"Expiring MSDS",sub:"OOLU998877 · 3 days left",time:"1h ago"},
+  {type:"HIGH",icon:"🔴",title:"Segregation Conflict",sub:"HLCU3344556 + CMAU7788990",time:"2h ago"},
+];
+const FLOW=["Booking","OCR","Validation","Risk AI","Gate","Yard","Vessel"];
+const FS=["done","done","done","active","pending","pending","pending"];
+const YARD=Array.from({length:6},()=>Array.from({length:12},()=>{const v=Math.random();return v>.85?"HIGH":v>.65?"MEDIUM":v>.45?"LOW":"EMPTY"}));
+const QUICK_Q=["UN1203 چه کالایی است؟","UN3082 کنار UN1203 مجاز است؟","Segregation برای Class 5.1 چیست؟","EMS برای UN1072 چیست؟","Packing Group I یعنی چه؟","مدارک لازم برای حمل DG؟","Class 5.2 چه خطراتی دارد؟","Marine Pollutant چیست؟"];
+const AI_SYSTEM=`تو یک دستیار هوشمند تخصصی کالاهای خطرناک (DG) و مقررات IMDG در سیستم ACTS هستی. تخصص‌های تو: IMDG Code، UN Numbers، Segregation Rules، MSDS، EMS، Packing Groups، ایمنی دریایی، HSE بندری. پاسخ‌ها را به فارسی، کوتاه، دقیق و عملیاتی بده. اصطلاحات تخصصی انگلیسی را حفظ کن.`;
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const RC=r=>r==="HIGH"?"#F87171":r==="MEDIUM"?"#FBBF24":"#34D399";
+const RB=r=>r==="HIGH"?"#2D0808":r==="MEDIUM"?"#2D1F00":"#052010";
+const SC=s=>s==="Approved"?"#34D399":s==="Rejected"?"#F87171":s==="Pending"?"#FBBF24":"#38BDF8";
+
+function Pulse({color}){
+  return(<span style={{position:"relative",display:"inline-flex",width:9,height:9}}>
+    <span style={{position:"absolute",inset:0,borderRadius:"50%",background:color,opacity:.5,animation:"ping 1.5s cubic-bezier(0,0,.2,1) infinite"}}/>
+    <span style={{borderRadius:"50%",width:9,height:9,background:color,display:"block"}}/>
+  </span>);
+}
+
+function RiskBadge({risk}){
+  return(<span style={{background:RB(risk),color:RC(risk),border:`1px solid ${RC(risk)}50`,borderRadius:6,padding:"3px 10px",fontSize:11,fontWeight:700,display:"inline-flex",alignItems:"center",gap:5,fontFamily:"monospace"}}>
+    <Pulse color={RC(risk)}/>{risk}
+  </span>);
+}
+
+// ── AI Assistant Screen ───────────────────────────────────────────────────────
+function AIScreen(){
+  const[msgs,setMsgs]=useState([{role:"assistant",content:"سلام! من Claude هستم — دستیار هوشمند DG در سیستم ACTS.\n\nهر سوالی درباره کالاهای خطرناک، IMDG، UN Numbers، Segregation و ایمنی دریایی بپرسید. 🚢"}]);
+  const[inp,setInp]=useState("");
+  const[loading,setLoading]=useState(false);
+  const[err,setErr]=useState("");
+  const bottomRef=useRef(null);
+  const inpRef=useRef(null);
+
+  useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[msgs,loading]);
+
+  const send=async(text)=>{
+    const q=(text||inp).trim();
+    if(!q||loading)return;
+    setInp("");setErr("");
+    const nm=[...msgs,{role:"user",content:q}];
+    setMsgs(nm);setLoading(true);
+    try{
+      const r=await fetch("https://api.anthropic.com/v1/messages",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:1000,system:AI_SYSTEM,
+          messages:nm.map(m=>({role:m.role,content:m.content}))})
+      });
+      const d=await r.json();
+      if(d.error)throw new Error(d.error.message);
+      setMsgs(p=>[...p,{role:"assistant",content:d.content.map(b=>b.text||"").join("")}]);
+    }catch(e){setErr("خطا در اتصال به Claude AI. دوباره تلاش کنید.");}
+    finally{setLoading(false);inpRef.current?.focus();}
+  };
+
+  return(
+  <div style={{display:"flex",height:"100%",overflow:"hidden"}}>
+    {/* Chat area */}
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 24px",background:"#060D18"}}>
+        {msgs.map((m,i)=>{
+          const u=m.role==="user";
+          return(
+          <div key={i} style={{display:"flex",justifyContent:u?"flex-start":"flex-end",marginBottom:14}}>
+            {!u&&<div style={{width:30,height:30,borderRadius:"50%",background:"linear-gradient(135deg,#3B1FA8,#A78BFA)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0,marginLeft:10,alignSelf:"flex-end"}}>🤖</div>}
+            <div style={{maxWidth:"76%",background:u?"linear-gradient(135deg,#001A2D,#003152)":"linear-gradient(135deg,#0A001A,#130029)",border:`1px solid ${u?"#38BDF840":"#A78BFA40"}`,borderRadius:u?"14px 14px 14px 4px":"14px 14px 4px 14px",padding:"11px 15px",fontSize:13,lineHeight:1.75,color:"#C8D8E8",direction:"rtl",textAlign:"right",whiteSpace:"pre-wrap"}}>
+              {m.content}
+            </div>
+            {u&&<div style={{width:30,height:30,borderRadius:"50%",background:"linear-gradient(135deg,#0050A0,#38BDF8)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,flexShrink:0,marginRight:10,alignSelf:"flex-end",fontWeight:800,color:"#fff"}}>ک</div>}
+          </div>);
+        })}
+        {loading&&(
+          <div style={{display:"flex",justifyContent:"flex-end",marginBottom:14}}>
+            <div style={{width:30,height:30,borderRadius:"50%",background:"linear-gradient(135deg,#3B1FA8,#A78BFA)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,marginLeft:10}}>🤖</div>
+            <div style={{background:"linear-gradient(135deg,#0A001A,#130029)",border:"1px solid #A78BFA40",borderRadius:"14px 14px 4px 14px",padding:"12px 16px",display:"flex",gap:5,alignItems:"center"}}>
+              {[0,1,2].map(i=><div key={i} style={{width:7,height:7,borderRadius:"50%",background:"#A78BFA",animation:`pulse 1.2s ease ${i*.2}s infinite`}}/>)}
+            </div>
+          </div>
+        )}
+        {err&&<div style={{background:"#2D0808",border:"1px solid #F8717140",borderRadius:10,padding:"10px 14px",color:"#F87171",fontSize:12,marginBottom:12,textAlign:"right",direction:"rtl"}}>⚠️ {err}</div>}
+        <div ref={bottomRef}/>
+      </div>
+      {/* Input */}
+      <div style={{padding:"14px 20px",background:"#080F1C",borderTop:"1px solid #1E3A5A",flexShrink:0}}>
+        <div style={{display:"flex",gap:10,alignItems:"flex-end"}}>
+          <button onClick={()=>send()} disabled={loading||!inp.trim()}
+            style={{background:loading||!inp.trim()?"#0A1220":"linear-gradient(135deg,#3B1FA8,#A78BFA)",color:loading||!inp.trim()?"#2A3A4A":"#fff",border:"1px solid #A78BFA40",borderRadius:10,padding:"13px 20px",fontSize:16,cursor:loading||!inp.trim()?"not-allowed":"pointer",flexShrink:0,fontWeight:700}}>
+            {loading?<span style={{animation:"spin 1s linear infinite",display:"inline-block"}}>⟳</span>:"▶"}
+          </button>
+          <textarea ref={inpRef} value={inp} onChange={e=>setInp(e.target.value)} rows={2}
+            placeholder="سوال خود را بنویسید... (Enter برای ارسال)"
+            onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}}
+            style={{flex:1,background:"#0A1220",border:"1px solid #1E3A5A",color:"#C8D8E8",borderRadius:10,padding:"11px 14px",fontSize:13,resize:"none",direction:"rtl",lineHeight:1.6}}
+            onFocus={e=>e.target.style.borderColor="#A78BFA"}
+            onBlur={e=>e.target.style.borderColor="#1E3A5A"}/>
+        </div>
+        <div style={{fontSize:10,color:"#1E3A5A",marginTop:6,textAlign:"center"}}>Powered by Claude AI (Anthropic) · IMDG 2024</div>
+      </div>
+    </div>
+    {/* Quick Q sidebar */}
+    <div style={{width:210,background:"#080F1C",borderLeft:"1px solid #1E3A5A",padding:14,display:"flex",flexDirection:"column",flexShrink:0}}>
+      <div style={{marginBottom:14,padding:"12px",background:"linear-gradient(135deg,#0A001A,#1A0040)",border:"1px solid #A78BFA40",borderRadius:12}}>
+        <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
+          <span style={{fontSize:22}}>🤖</span>
+          <div>
+            <div style={{fontSize:13,fontWeight:700,color:"#A78BFA"}}>Claude AI</div>
+            <div style={{fontSize:10,color:"#4A6B8A"}}>by Anthropic</div>
+          </div>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:5}}>
+          <Pulse color="#34D399"/>
+          <span style={{fontSize:10,color:"#34D399"}}>آنلاین · IMDG 2024</span>
+        </div>
+      </div>
+      <div style={{fontSize:10,color:"#4A6B8A",letterSpacing:2,marginBottom:10}}>سوالات سریع</div>
+      <div style={{flex:1,overflowY:"auto"}}>
+        {QUICK_Q.map(q=>(
+          <button key={q} className="qbtn" onClick={()=>send(q)}>{q}</button>
+        ))}
+      </div>
+      <button className="btn" style={{width:"100%",background:"#0A1220",border:"1px solid #1E3A5A",color:"#4A6B8A",marginTop:8,fontSize:12}}
+        onClick={()=>setMsgs([{role:"assistant",content:"چت جدید شروع شد! 🚢"}])}>
+        🗑️ پاک کردن چت
+      </button>
+    </div>
+  </div>);
+}
+
+// ── Main App ──────────────────────────────────────────────────────────────────
+function App(){
+  const[nav,setNav]=useState("dashboard");
+  const[tab,setTab]=useState("table");
+  const[filter,setFilter]=useState("ALL");
+  const[search,setSearch]=useState("");
+  const[sel,setSel]=useState(null);
+  const[acts,setActs]=useState({});
+  const yardData=useRef(YARD);
+
+  const filtered=MSDS.filter(r=>{
+    const mF=filter==="ALL"||r.risk===filter;
+    const mS=!search||r.container.toLowerCase().includes(search.toLowerCase())||r.un.toLowerCase().includes(search.toLowerCase())||r.name.toLowerCase().includes(search.toLowerCase());
+    return mF&&mS;
+  });
+
+  const navItems=[
+    {ic:"📊",lb:"داشبورد",sc:"dashboard"},
+    {ic:"📄",lb:"لیست MSDS",sc:"msds"},
+    {ic:"🏗️",lb:"نقشه محوطه",sc:"yard"},
+    {ic:"🚨",lb:"هشدارها",sc:"alerts",badge:"4",badgeColor:"#F87171",badgeBg:"#3B0000"},
+    {ic:"🤖",lb:"دستیار AI",sc:"ai",badge:"Claude",badgeColor:"#A78BFA",badgeBg:"#0A001A"},
+    {ic:"📋",lb:"گزارش‌ها",sc:"reports"},
+  ];
+
+  const titles={dashboard:"داشبورد عملیاتی",msds:"لیست MSDS",yard:"نقشه محوطه",alerts:"مرکز هشدار",ai:"دستیار هوشمند — Claude AI",reports:"گزارش‌ها"};
+
+  return(
+  <div style={{display:"flex",height:"100vh",overflow:"hidden"}}>
+    {/* SIDEBAR */}
+    <div style={{width:220,background:"#080F1C",borderLeft:"1px solid #1E3A5A",display:"flex",flexDirection:"column",flexShrink:0}}>
+      <div style={{padding:"18px 20px 16px",borderBottom:"1px solid #1E3A5A"}}>
+        <div style={{fontFamily:"'Orbitron',monospace",fontSize:18,fontWeight:800,color:"#38BDF8",letterSpacing:3}}>ACTS</div>
+        <div style={{fontSize:10,color:"#4A6B8A",letterSpacing:2,marginTop:2}}>DG & MSDS CONTROL</div>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"10px 0"}}>
+        {navItems.map(({ic,lb,sc,badge,badgeColor,badgeBg})=>(
+          <div key={sc} className={`nav-item${nav===sc?" active":""}`} onClick={()=>setNav(sc)}>
+            <span style={{fontSize:18}}>{ic}</span>
+            <span style={{fontSize:13,fontWeight:700,color:nav===sc?"#38BDF8":"#4A6B8A"}}>{lb}</span>
+            {badge&&<span style={{marginRight:"auto",background:badgeBg,color:badgeColor,borderRadius:6,padding:"1px 7px",fontSize:10,fontWeight:700}}>{badge}</span>}
+          </div>
+        ))}
+      </div>
+      <div style={{padding:14,borderTop:"1px solid #1E3A5A"}}>
+        <div style={{background:"#0A1220",borderRadius:12,padding:12,border:"1px solid #1E3A5A"}}>
+          <div style={{fontSize:10,color:"#4A6B8A",marginBottom:4}}>COMPLIANCE RATE</div>
+          <div style={{fontFamily:"'Orbitron',monospace",fontSize:22,fontWeight:800,color:"#34D399"}}>98.7<span style={{fontSize:12}}>%</span></div>
+          <div style={{height:4,background:"#1E3A5A",borderRadius:4,marginTop:6}}>
+            <div style={{width:"98.7%",height:"100%",background:"linear-gradient(90deg,#34D399,#10B981)",borderRadius:4}}/>
+          </div>
+          <div style={{fontSize:10,color:"#4A6B8A",marginTop:4}}>IMDG Compliance</div>
+        </div>
+      </div>
+    </div>
+
+    {/* MAIN */}
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      {/* TOPBAR */}
+      <div style={{background:"#080F1C",borderBottom:"1px solid #1E3A5A",padding:"0 24px",height:54,display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
+        <div style={{fontSize:14,fontWeight:700,color:"#C8D8E8",letterSpacing:1}}>{titles[nav]}</div>
+        <div style={{display:"flex",alignItems:"center",gap:16}}>
+          {nav!=="ai"&&<input placeholder="🔍  جستجو..." value={search} onChange={e=>setSearch(e.target.value)}
+            style={{background:"#0A1220",border:"1px solid #1E3A5A",color:"#C8D8E8",borderRadius:8,padding:"6px 14px",fontSize:12,width:200,direction:"rtl"}}/>}
+          <div style={{position:"relative",cursor:"pointer"}} onClick={()=>setNav("alerts")}>
+            <span style={{fontSize:20}}>🔔</span>
+            <span style={{position:"absolute",top:-4,right:-4,background:"#F87171",color:"#fff",borderRadius:"50%",width:16,height:16,fontSize:9,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800}}>4</span>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:8}}>
+            <div style={{width:32,height:32,borderRadius:"50%",background:"linear-gradient(135deg,#38BDF8,#0EA5E9)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:700,color:"#fff"}}>A</div>
+            <div>
+              <div style={{fontSize:12,color:"#C8D8E8",fontWeight:600}}>عملیات</div>
+              <div style={{fontSize:10,color:"#4A6B8A"}}>ACTS Admin</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* CONTENT */}
+      <div style={{flex:1,overflow:nav==="ai"?"hidden":"auto",padding:nav==="ai"?0:"20px 24px",display:"flex",flexDirection:"column"}}>
+
+        {/* ── DASHBOARD ── */}
+        {nav==="dashboard"&&(<div style={{animation:"fadeUp .4s ease"}}>
+          <div style={{display:"flex",gap:14,marginBottom:20}}>
+            {[["📄","Total MSDS","12,450","+3.2%","#38BDF8"],["⏳","Pending","320","+12","#FBBF24"],["🔴","High Risk","58","-4","#F87171"],["✅","Approved","11,200","+180","#34D399"]].map(([ic,lb,val,dl,cl])=>(
+              <div key={lb} className="kpi" style={{background:"linear-gradient(135deg,#0F1929,#0A1220)",border:`1px solid ${cl}30`,borderRadius:16,padding:"20px 24px",flex:1,position:"relative",overflow:"hidden",cursor:"default"}}>
+                <div style={{position:"absolute",top:-20,right:-20,fontSize:60,opacity:.06}}>{ic}</div>
+                <div style={{fontSize:10,color:"#6B8299",letterSpacing:2,marginBottom:8}}>{lb}</div>
+                <div style={{fontSize:30,fontWeight:800,color:cl,fontFamily:"'Orbitron',monospace"}}>{val}</div>
+                <div style={{fontSize:11,color:dl.startsWith("+")?"#34D399":"#F87171",marginTop:6}}>{dl} vs last month</div>
+              </div>
+            ))}
+          </div>
+          <div style={{background:"#0A1220",border:"1px solid #1E3A5A",borderRadius:12,padding:"14px 20px",marginBottom:18}}>
+            <div style={{fontSize:10,color:"#4A6B8A",letterSpacing:2,marginBottom:12}}>PIPELINE · MSKU1234567</div>
+            <div style={{display:"flex",alignItems:"center",overflowX:"auto",gap:0}}>
+              {FLOW.map((s,i)=>{const st=FS[i];const col=st==="done"?"#34D399":st==="active"?"#38BDF8":"#2A3A4A";return(
+                <div key={s} style={{display:"flex",alignItems:"center"}}>
+                  <div style={{background:st==="done"?"#002D1A":st==="active"?"#001A2D":"#0A1220",border:`1px solid ${col}`,borderRadius:8,padding:"7px 14px",fontSize:11,color:col,fontWeight:600,whiteSpace:"nowrap"}}>
+                    {st==="done"&&"✔ "}{st==="active"&&<span style={{animation:"spin 2s linear infinite",display:"inline-block"}}>⟳ </span>}{st==="pending"&&"○ "}{s}
+                  </div>
+                  {i<FLOW.length-1&&<div style={{width:20,height:1,background:i<3?"#34D39950":"#2A3A4A"}}/>}
+                </div>
+              );})}
+            </div>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+            <div style={{background:"#0A1220",border:"1px solid #1E3A5A",borderRadius:14,padding:16}}>
+              <div style={{fontSize:11,color:"#4A6B8A",letterSpacing:2,marginBottom:14}}>آخرین هشدارها</div>
+              {ALERTS.slice(0,3).map((a,i)=>(
+                <div key={i} style={{borderRight:`3px solid ${RC(a.type)}`,padding:"8px 12px",marginBottom:8,background:"#080F1C",borderRadius:"0 8px 8px 0"}}>
+                  <div style={{fontSize:12,fontWeight:700,color:RC(a.type)}}>{a.icon} {a.title}</div>
+                  <div style={{fontSize:10,color:"#4A6B8A",fontFamily:"monospace",marginTop:2}}>{a.sub}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{background:"#0A1220",border:"1px solid #1E3A5A",borderRadius:14,padding:16}}>
+              <div style={{fontSize:11,color:"#4A6B8A",letterSpacing:2,marginBottom:14}}>وضعیت سیستم</div>
+              {[["🟢","N8N Workflow","آنلاین","#34D399"],["🟢","Claude AI","متصل","#34D399"],["🟡","OCR Service","در حال پردازش","#FBBF24"],["🟢","IMDG Database","به‌روز","#34D399"]].map(([ic,lb,st,cl])=>(
+                <div key={lb} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"9px 0",borderBottom:"1px solid #0D1E30"}}>
+                  <span style={{fontSize:12,color:"#6B8299"}}>{ic} {lb}</span>
+                  <span style={{fontSize:11,color:cl,fontWeight:700}}>{st}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>)}
+
+        {/* ── MSDS LIST ── */}
+        {nav==="msds"&&(<div style={{animation:"fadeUp .3s ease"}}>
+          <div style={{display:"flex",gap:6,marginBottom:16,alignItems:"center",flexWrap:"wrap"}}>
+            <div style={{display:"flex",gap:4}}>
+              {["table","detail"].map(t=>(
+                <button key={t} className={`tab${tab===t?" active":""}`} onClick={()=>setTab(t)}>
+                  {t==="table"?"📄 جدول MSDS":"🔍 جزئیات"}
+                </button>
+              ))}
+            </div>
+            <div style={{marginRight:"auto",display:"flex",gap:6}}>
+              {["ALL","HIGH","MEDIUM","LOW"].map(f=>(
+                <button key={f} className={`filter-btn${filter===f?" active":""}`} onClick={()=>setFilter(f)}>{f}</button>
+              ))}
+            </div>
+          </div>
+          {tab==="table"&&(
+            <div style={{background:"#0A1220",border:"1px solid #1E3A5A",borderRadius:14,overflow:"hidden"}}>
+              <table style={{width:"100%",borderCollapse:"collapse"}}>
+                <thead>
+                  <tr style={{background:"#080F1C",borderBottom:"1px solid #1E3A5A"}}>
+                    {["کانتینر","UN Number","نام کالا","کلاس","ریسک","امتیاز","وضعیت","اقدام"].map(h=>(
+                      <th key={h} style={{padding:"10px 14px",textAlign:"right",fontSize:10,color:"#4A6B8A",letterSpacing:1,fontWeight:700}}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((r,i)=>(
+                    <tr key={r.id} className="row-hover" onClick={()=>{setSel(r);setTab("detail");}} style={{borderBottom:"1px solid #0D1E30",background:i%2===0?"#0A1220":"#080F1C",transition:"all .15s"}}>
+                      <td style={{padding:"11px 14px",fontFamily:"monospace",fontSize:12,color:"#38BDF8"}}>{r.container}</td>
+                      <td style={{padding:"11px 14px",fontFamily:"monospace",fontWeight:700,color:"#C8D8E8"}}>{r.un}</td>
+                      <td style={{padding:"11px 14px",color:"#8AAABF",maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.name}</td>
+                      <td style={{padding:"11px 14px"}}><span style={{background:"#0D1E30",border:"1px solid #1E3A5A",borderRadius:6,padding:"2px 8px",fontSize:11,fontFamily:"monospace"}}>{r.cls}</span></td>
+                      <td style={{padding:"11px 14px"}}><RiskBadge risk={r.risk}/></td>
+                      <td style={{padding:"11px 14px"}}>
+                        <div style={{display:"flex",alignItems:"center",gap:8}}>
+                          <div style={{width:55,height:4,background:"#1E3A5A",borderRadius:4}}>
+                            <div style={{width:`${r.score}%`,height:"100%",background:RC(r.risk),borderRadius:4}}/>
+                          </div>
+                          <span style={{fontSize:11,fontFamily:"monospace",color:RC(r.risk)}}>{r.score}%</span>
+                        </div>
+                      </td>
+                      <td style={{padding:"11px 14px"}}><span style={{color:SC(r.status),fontSize:11,fontWeight:700}}>● {r.status}</span></td>
+                      <td style={{padding:"11px 14px"}} onClick={e=>e.stopPropagation()}>
+                        <div style={{display:"flex",gap:4}}>
+                          {acts[r.id]==="approved"?<span style={{color:"#34D399",fontSize:11,fontWeight:700}}>✔ تأیید</span>
+                          :acts[r.id]==="rejected"?<span style={{color:"#F87171",fontSize:11,fontWeight:700}}>✖ رد</span>
+                          :<>
+                            <button className="btn" style={{background:"#002D1A",color:"#34D399",fontSize:11,padding:"5px 10px"}} onClick={()=>setActs(p=>({...p,[r.id]:"approved"}))}>✔</button>
+                            <button className="btn" style={{background:"#3B0000",color:"#F87171",fontSize:11,padding:"5px 10px"}} onClick={()=>setActs(p=>({...p,[r.id]:"rejected"}))}>✖</button>
+                          </>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {tab==="detail"&&(sel?(
+            <div style={{background:"#0A1220",border:"1px solid #1E3A5A",borderRadius:14,padding:28,animation:"fadeUp .3s ease"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:24}}>
+                <div>
+                  <div style={{fontSize:10,color:"#4A6B8A",letterSpacing:2,marginBottom:6}}>جزئیات MSDS</div>
+                  <div style={{fontFamily:"'Orbitron',monospace",fontSize:22,fontWeight:800,color:"#38BDF8"}}>{sel.container}</div>
+                  <div style={{fontSize:14,color:"#6B8299",marginTop:4}}>{sel.name}</div>
+                </div>
+                <RiskBadge risk={sel.risk}/>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:12,marginBottom:20}}>
+                {[["UN Number",sel.un],["IMO Class",sel.cls],["Packing Group",sel.pg],["Flash Point",sel.flash],["EMS",sel.ems],["Marine Pollutant",sel.marine?"Yes ⚠️":"No ✅"]].map(([k,v])=>(
+                  <div key={k} style={{background:"#080F1C",border:"1px solid #1E3A5A",borderRadius:10,padding:"12px 14px"}}>
+                    <div style={{fontSize:10,color:"#4A6B8A",marginBottom:4}}>{k}</div>
+                    <div style={{fontSize:14,fontWeight:700,color:"#C8D8E8"}}>{v}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={{background:"#080F1C",border:`1px solid ${RC(sel.risk)}40`,borderRadius:12,padding:16,marginBottom:20}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+                  <span style={{fontSize:12,fontWeight:700,color:"#C8D8E8"}}>AI RISK SCORE</span>
+                  <span style={{fontFamily:"'Orbitron',monospace",fontSize:26,fontWeight:800,color:RC(sel.risk)}}>{sel.score}%</span>
+                </div>
+                <div style={{height:8,background:"#1E3A5A",borderRadius:4}}>
+                  <div style={{width:`${sel.score}%`,height:"100%",background:`linear-gradient(90deg,${RC(sel.risk)}60,${RC(sel.risk)})`,borderRadius:4}}/>
+                </div>
+                <div style={{fontSize:11,color:"#6B8299",marginTop:8}}>
+                  {sel.score>80?"⚠️ نیاز به بررسی فوری — ریسک بالا":sel.score>50?"🔶 نظارت استاندارد — رویه IMDG":"✅ ریسک پایین — رویه معمول"}
+                </div>
+              </div>
+              <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+                {[["📄 مشاهده PDF","#001A2D","#38BDF8"],["🤖 تحلیل AI","#002D1A","#34D399"],["📋 تاریخچه","#0D1E30","#8AAABF"],["📦 تخصیص محوطه","#1A1A00","#FBBF24"],["🚢 برنامه کشتی","#001A2D","#38BDF8"]].map(([lb,bg,cl])=>(
+                  <button key={lb} className="btn" style={{background:bg,color:cl,border:`1px solid ${cl}40`,flex:1,minWidth:120}}>{lb}</button>
+                ))}
+              </div>
+            </div>
+          ):(
+            <div style={{textAlign:"center",padding:60,color:"#4A6B8A"}}>
+              <div style={{fontSize:50,marginBottom:12}}>🔍</div>
+              <div style={{fontSize:14}}>از جدول یک کانتینر انتخاب کنید</div>
+            </div>
+          ))}
+        </div>)}
+
+        {/* ── YARD ── */}
+        {nav==="yard"&&(<div style={{animation:"fadeUp .3s ease"}}>
+          <div style={{background:"#0A1220",border:"1px solid #1E3A5A",borderRadius:14,padding:24}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+              <div>
+                <div style={{fontSize:14,fontWeight:700,color:"#C8D8E8",letterSpacing:1}}>نقشه گرمای محوطه</div>
+                <div style={{fontSize:11,color:"#4A6B8A"}}>نمایش بصری ریسک DG در محوطه</div>
+              </div>
+              <div style={{display:"flex",gap:16}}>
+                {[["#F87171","پرخطر"],["#FBBF24","متوسط"],["#34D399","کم‌خطر"]].map(([cl,lb])=>(
+                  <div key={lb} style={{display:"flex",alignItems:"center",gap:6}}>
+                    <div style={{width:12,height:12,background:cl,borderRadius:3,opacity:.8}}/>
+                    <span style={{fontSize:11,color:"#4A6B8A"}}>{lb}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(12,1fr)",gap:4,marginBottom:20}}>
+              {yardData.current.flat().map((cell,i)=>(
+                <div key={i} title={cell} style={{aspectRatio:"1",borderRadius:4,background:cell==="EMPTY"?"#0D1E30":cell==="HIGH"?"#F87171":cell==="MEDIUM"?"#FBBF24":"#34D399",opacity:cell==="EMPTY"?.2:.72,cursor:cell!=="EMPTY"?"pointer":"default",transition:"all .2s"}}
+                  onMouseEnter={e=>{if(cell!=="EMPTY"){e.currentTarget.style.opacity="1";e.currentTarget.style.transform="scale(1.15)";}}}
+                  onMouseLeave={e=>{e.currentTarget.style.opacity=cell==="EMPTY"?"0.2":"0.72";e.currentTarget.style.transform="none";}}/>
+              ))}
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:12}}>
+              {[["🔴 پرخطر","8 کانتینر","#F87171"],["🟡 متوسط","14 کانتینر","#FBBF24"],["🟢 کم‌خطر","58 کانتینر","#34D399"]].map(([t,v,c])=>(
+                <div key={t} style={{background:"#080F1C",border:`1px solid ${c}30`,borderRadius:10,padding:"14px 16px"}}>
+                  <div style={{fontSize:12,color:c,fontWeight:700,marginBottom:4}}>{t}</div>
+                  <div style={{fontSize:22,fontWeight:800,fontFamily:"'Orbitron',monospace",color:c}}>{v}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>)}
+
+        {/* ── ALERTS ── */}
+        {nav==="alerts"&&(<div style={{animation:"fadeUp .3s ease"}}>
+          {ALERTS.map((a,i)=>(
+            <div key={i} style={{background:"#0A1220",border:`1px solid ${RC(a.type)}30`,borderRight:`4px solid ${RC(a.type)}`,borderRadius:14,padding:18,marginBottom:12,animation:`fadeUp .3s ease ${i*.08}s both`}}>
+              <div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
+                <span style={{fontSize:15,fontWeight:700,color:RC(a.type)}}>{a.icon} {a.title}</span>
+                <span style={{fontSize:11,color:"#4A6B8A"}}>{a.time}</span>
+              </div>
+              <div style={{fontSize:12,color:"#6B8299",fontFamily:"monospace",marginBottom:14}}>{a.sub}</div>
+              <div style={{display:"flex",gap:10}}>
+                <button className="btn" style={{background:"#002D1A",border:"1px solid #34D39940",color:"#34D399"}}>✔ رفع هشدار</button>
+                <button className="btn" style={{background:"#0D1E30",border:"1px solid #38BDF840",color:"#38BDF8"}}>📋 جزئیات</button>
+                <button className="btn" style={{background:"#3B0000",border:"1px solid #F8717140",color:"#F87171"}}>🚨 اقدام فوری</button>
+              </div>
+            </div>
+          ))}
+        </div>)}
+
+        {/* ── AI ── */}
+        {nav==="ai"&&<AIScreen/>}
+
+        {/* ── REPORTS ── */}
+        {nav==="reports"&&(<div style={{animation:"fadeUp .3s ease"}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:16}}>
+            {[["📊","گزارش ماهانه DG","آخرین بروزرسانی: امروز","#38BDF8"],["⚠️","گزارش ریسک","58 کالای پرخطر","#F87171"],["✅","گزارش تطابق IMDG","98.7% Compliance","#34D399"],["📋","گزارش اسناد","320 در انتظار","#FBBF24"]].map(([ic,t,s,c])=>(
+              <div key={t} style={{background:"#0A1220",border:`1px solid ${c}25`,borderRadius:14,padding:20,cursor:"pointer",transition:"border-color .2s"}}
+                onMouseEnter={e=>e.currentTarget.style.borderColor=c}
+                onMouseLeave={e=>e.currentTarget.style.borderColor=`${c}25`}>
+                <div style={{fontSize:32,marginBottom:10}}>{ic}</div>
+                <div style={{fontSize:14,fontWeight:700,color:c,marginBottom:4}}>{t}</div>
+                <div style={{fontSize:12,color:"#4A6B8A",marginBottom:16}}>{s}</div>
+                <button className="btn" style={{background:`${c}15`,border:`1px solid ${c}40`,color:c,width:"100%"}}>📥 دانلود گزارش</button>
+              </div>
+            ))}
+          </div>
+        </div>)}
+
+      </div>
+    </div>
+  </div>);
+}
+
+ReactDOM.render(<App/>,document.getElementById("root"));
+</script>
+</body>
+</html>
